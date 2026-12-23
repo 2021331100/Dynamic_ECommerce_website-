@@ -1,10 +1,12 @@
 import ErrorHandler from "../middlewares/errorMiddleware.js";
 import { catchAsyncErrors } from "../middlewares/catchAsyncError.js";
 import database from "../database/db.js";
+import { parsePage } from "../utils/validation.js";
+import { publicUser } from "../utils/jwtToken.js";
 import { v2 as cloudinary } from "cloudinary";
 
 export const getAllUsers = catchAsyncErrors(async (req, res, next) => {
-  const page = parseInt(req.query.page) || 1;
+  const page = parsePage(req.query.page);
 
   const totalUsersResult = await database.query(
     "SELECT COUNT(*) FROM users WHERE role = $1",
@@ -23,15 +25,25 @@ export const getAllUsers = catchAsyncErrors(async (req, res, next) => {
     success: true,
     totalUsers,
     currentPage: page,
-    users: users.rows,
+    users: users.rows.map(publicUser),
   });
 });
 
 export const deleteUser = catchAsyncErrors(async (req, res, next) => {
   const { id } = req.params;
 
+  // Orders are financial records and are deleted together with their buyer, so keep both.
+  const orders = await database.query(
+    `SELECT 1 FROM orders o JOIN payments p ON p.order_id = o.id
+     WHERE o.buyer_id = $1 AND p.payment_status IN ('Paid', 'Pending') LIMIT 1`,
+    [id]
+  );
+  if (orders.rows.length) {
+    return next(new ErrorHandler("This user has orders and cannot be deleted.", 409));
+  }
+
   const deleteUser = await database.query(
-    "DELETE FROM users WHERE id = $1 RETURNING *",
+    "DELETE FROM users WHERE id = $1 AND role = 'User' RETURNING *",
     [id]
   );
 
@@ -41,7 +53,7 @@ export const deleteUser = catchAsyncErrors(async (req, res, next) => {
 
   const avatar = deleteUser.rows[0].avatar;
   if (avatar?.public_id) {
-    await cloudinary.uploader.destroy(avatar.public_id);
+    await cloudinary.uploader.destroy(avatar.public_id).catch(() => {});
   }
 
   res.status(200).json({
@@ -58,19 +70,13 @@ export const dashboardStats = catchAsyncErrors(async (req, res, next) => {
   const yesterdayDate = yesterday.toISOString().split("T")[0];
 
   const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const currentMonthEnd = new Date(
-    today.getFullYear(),
-    today.getMonth() + 1,
-    0
-  );
+  const nextMonthStart = new Date(today.getFullYear(), today.getMonth() + 1, 1);
 
   const previousMonthStart = new Date(
     today.getFullYear(),
     today.getMonth() - 1,
     1
   );
-
-  const previousMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0);
 
   const totalRevenueAllTimeQuery = await database.query(`
     SELECT SUM(total_price) FROM orders WHERE paid_at IS NOT NULL    
@@ -156,9 +162,9 @@ export const dashboardStats = catchAsyncErrors(async (req, res, next) => {
     `
       SELECT SUM(total_price) AS total 
       FROM orders 
-      WHERE paid_at IS NOT NULL AND created_at BETWEEN $1 AND $2  
+      WHERE paid_at IS NOT NULL AND created_at >= $1 AND created_at < $2  
       `,
-    [currentMonthStart, currentMonthEnd]
+    [currentMonthStart, nextMonthStart]
   );
 
   const currentMonthSales =
@@ -176,9 +182,9 @@ export const dashboardStats = catchAsyncErrors(async (req, res, next) => {
     `
       SELECT SUM(total_price) AS total 
       FROM orders
-      WHERE paid_at IS NOT NULL AND created_at BETWEEN $1 AND $2
+      WHERE paid_at IS NOT NULL AND created_at >= $1 AND created_at < $2
     `,
-    [previousMonthStart, previousMonthEnd]
+    [previousMonthStart, currentMonthStart]
   );
 
   const lastMonthRevenue = parseFloat(lastMonthRevenueQuery.rows[0].total) || 0;

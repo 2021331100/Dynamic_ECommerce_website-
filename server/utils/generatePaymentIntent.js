@@ -1,24 +1,34 @@
-import database from "../database/db.js";
-import Stripe from "stripe";
-
-// const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
-const stripe = Stripe("sk_test_51SR1RaAacnMvrQfTvhERbaytFJ5BrwmNBxdF7YkDkvVsgo2z9oN9oCqmHrhNvnO1LpjHE4BoAKwS0dZuOnWik8rK006RLqsgEv");
+import { getStripe } from "./stripe.js";
 
 export async function generatePaymentIntent(orderId, totalPrice) {
   try {
+    const multiplier = Number(process.env.STRIPE_AMOUNT_MULTIPLIER || 1);
+    if (!Number.isFinite(multiplier) || multiplier <= 0) {
+      throw new Error("STRIPE_AMOUNT_MULTIPLIER must be a positive number.");
+    }
+    const amount = Math.round(Number(totalPrice) * multiplier * 100);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      throw new Error("Payment amount must be a positive valid amount.");
+    }
+
+    // No default: catalogue prices are in BDT, and guessing "usd" would charge 5,000 dollars for 5,000 taka.
+    const currency = (process.env.STRIPE_CURRENCY || "").toLowerCase();
+    if (!/^[a-z]{3}$/.test(currency)) throw new Error("STRIPE_CURRENCY must be a three-letter currency code.");
+
+    const stripe = getStripe();
     const paymentIntent = await stripe.paymentIntents.create({
-      amount: totalPrice * 100,
-      currency: "usd",
+      amount,
+      currency,
+      metadata: { orderId: String(orderId) },
     });
 
-    await database.query(
-      "INSERT INTO payments (order_id, payment_type, payment_status, payment_intent_id) VALUES ($1, $2, $3, $4) RETURNING *",
-      [orderId, "Online", "Pending", paymentIntent.client_secret]
-    );
-
-    return { success: true, clientSecret: paymentIntent.client_secret };
+    return {
+      success: true,
+      clientSecret: paymentIntent.client_secret,
+      paymentIntentId: paymentIntent.id,
+    };
   } catch (error) {
-    console.error("Payment Error:", error.message || error);
-    return { success: false, message: "Payment Failed." };
+    console.error("Payment intent creation failed:", error.message);
+    return { success: false, message: "Payment could not be initialized." };
   }
 }

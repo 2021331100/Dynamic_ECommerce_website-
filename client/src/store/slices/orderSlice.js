@@ -1,6 +1,7 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { axiosInstance } from "../../lib/axios";
 import { toast } from "react-toastify";
+import { addToCart, removeFromCart, updateCartQuantity } from "./cartSlice";
 
 export const fetchMyOrders = createAsyncThunk(
   "order/orders/me",
@@ -28,6 +29,12 @@ export const placeOrder = createAsyncThunk(
   }
 );
 
+const clearOrder = (state) => {
+  state.orderStep = 1;
+  state.paymentIntent = "";
+  state.finalPrice = null;
+};
+
 const orderSlice = createSlice({
   name: "order",
   initialState: {
@@ -39,9 +46,7 @@ const orderSlice = createSlice({
     paymentIntent: "",
   },
   reducers: {
-    toggleOrderStep: (state) => {
-      state.orderStep += 1;
-    },
+    resetOrder: clearOrder,
   },
   extraReducers: (builder) => {
     builder
@@ -66,9 +71,13 @@ const orderSlice = createSlice({
       })
       .addCase(placeOrder.rejected, (state) => {
         state.placingOrder = false;
-      });
+      })
+      // A changed cart needs a new order; otherwise the customer would pay for the old one.
+      .addCase(addToCart, clearOrder)
+      .addCase(removeFromCart, clearOrder)
+      .addCase(updateCartQuantity, clearOrder);
   },
 });
 
 export default orderSlice.reducer;
-export const {toggleOrderStep} = orderSlice.actions;
+export const {resetOrder} = orderSlice.actions;

@@ -1,30 +1,22 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { Elements } from "@stripe/react-stripe-js";
 import PaymentForm from "../components/PaymentForm";
 import { loadStripe } from "@stripe/stripe-js";
 import { placeOrder } from "../store/slices/orderSlice";
+import { PLACEHOLDER_IMAGE } from "../lib/images";
 import { formatCurrency } from "../lib/currency";
+
+const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
+
 const Payment = () => {
   const { authUser } = useSelector((state) => state.auth);
-  const navigateTo = useNavigate();
-  if (!authUser) return navigateTo("/products");
-
-  const [stripePromise, setStripePromise] = useState(null);
-
-  useEffect(() => {
-    loadStripe(
-      "pk_test_51SR1RaAacnMvrQfTovcFuFHxCxVVrzNdC3pLvs0cLOdA3GgCj9PQFUiuLRFiaPigeutcEsQMwF1vTlehnLBAAsi8005iJvPh25"
-    )
-      .then((stripe) => setStripePromise(stripe))
-      .catch((err) => console.log(err));
-  }, []);
-
-  const dispatch = useDispatch();
   const { cart } = useSelector((state) => state.cart);
-  const { orderStep } = useSelector((state) => state.order);
+  const { orderStep, finalPrice, placingOrder } = useSelector((state) => state.order);
+  const dispatch = useDispatch();
   const [shippingDetails, setShippingDetails] = useState({
     fullName: "",
     state: "Dhaka",
@@ -42,7 +34,9 @@ const Payment = () => {
   const STANDARD_SHIPPING_FEE = 200;
   const shippingCost = total >= FREE_SHIPPING_THRESHOLD ? 0 : STANDARD_SHIPPING_FEE;
   const taxAmount = total * 0.18;
-  const totalWithTax = total + taxAmount + shippingCost;
+  // The server rounds the total to whole taka; show the amount that will be charged.
+  const totalWithTax =
+    orderStep > 1 && finalPrice ? finalPrice : Math.round(total + taxAmount + shippingCost);
   const handlePlaceOrder = (e) => {
     e.preventDefault();
     const formData = new FormData();
@@ -53,10 +47,15 @@ const Payment = () => {
     formData.append("address", shippingDetails.address);
     formData.append("pincode", shippingDetails.zipCode);
     formData.append("phone", shippingDetails.phone);
-    formData.append("orderedItems", JSON.stringify(cart));
+    formData.append(
+      "orderedItems",
+      JSON.stringify(cart.map(({ product, quantity }) => ({ product: { id: product.id }, quantity })))
+    );
 
     dispatch(placeOrder(formData));
   };
+
+  if (!authUser) return <Navigate to="/products" replace />;
 
   if (cart.length === 0) {
     return (
@@ -284,16 +283,23 @@ const Payment = () => {
 
                     <button
                       type="submit"
+                      disabled={placingOrder}
                       className="w-full py-3 gradient-primary text-primary-foreground rounded-lg hover:glow-on-hover animate-smooth font-semibold"
                     >
-                      Continue to Payment
+                      {placingOrder ? "Creating order..." : "Continue to Payment"}
                     </button>
                   </form>
                 ) : (
                   <>
-                    <Elements stripe={stripePromise}>
-                      <PaymentForm />
-                    </Elements>
+                    {stripePromise ? (
+                      <Elements stripe={stripePromise}>
+                        <PaymentForm />
+                      </Elements>
+                    ) : (
+                      <p className="glass-panel text-red-500">
+                        Card payment is not available right now.
+                      </p>
+                    )}
                   </>
                 )}
               </div>
@@ -312,7 +318,7 @@ const Payment = () => {
                           className="flex items-center space-x-3"
                         >
                           <img
-                            src={item.product.images[0].url}
+                            src={item.product.images?.[0]?.url || PLACEHOLDER_IMAGE}
                             alt={item.product.name}
                             className="w-12 h-12 object-cover rounded"
                           />

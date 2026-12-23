@@ -14,7 +14,11 @@ import {
   isAuthenticated,
 } from "../middlewares/authMiddleware.js";
 
+import { aiLimiter } from "../middlewares/rateLimiters.js";
+import { requireUuid } from "../middlewares/requireUuid.js";
+
 const router = express.Router();
+router.param("productId", requireUuid);
 
 router.post(
   "/admin/create",
@@ -38,6 +42,6 @@ router.delete(
   authorizedRoles("Admin"),
   deleteProduct
 );
-router.post("/ai-search", isAuthenticated, fetchAIFilteredProducts);
+router.post("/ai-search", isAuthenticated, aiLimiter, fetchAIFilteredProducts);
 
 export default router;

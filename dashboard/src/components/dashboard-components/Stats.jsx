@@ -1,15 +1,20 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { formatNumber } from "../../lib/helper";
 import { useSelector } from "react-redux";
 
 const Stats = () => {
-  const [revenueChange, setRevenueChange] = useState("");
   const {
     totalUsersCount,
     todayRevenue,
     yesterdayRevenue,
     totalRevenueAllTime,
   } = useSelector((state) => state.admin);
+
+  const change = yesterdayRevenue
+    ? ((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100
+    : null;
+  const revenueChange =
+    change === null ? "" : `${change >= 0 ? "+" : ""}${change.toFixed(2)}% from yesterday`;
 
   const stats = [
     {
@@ -29,18 +34,6 @@ const Stats = () => {
     },
   ];
 
-  useEffect(() => {
-    if (yesterdayRevenue) {
-      let change =
-        yesterdayRevenue === 0
-          ? 100
-          : ((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100;
-      const revenueChangeText = `${change >= 0 ? "+" : "-"}${change.toFixed(
-        2
-      )}% from yesterday`;
-      setRevenueChange(revenueChangeText);
-    }
-  }, [yesterdayRevenue]);
   return (
     <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -62,11 +55,9 @@ const Stats = () => {
               </div>
               {stat.change && (
                 <div
-                  className={`text-sm ${stat.change.startsWith(
-                    "+" ? "text-green-500" : "text-red-500"
-                  )}`}
+                  className={`text-sm ${stat.change.startsWith("+") ? "text-green-500" : "text-red-500"}`}
                 >
-                  {stat.change} than last period
+                  {stat.change}
                 </div>
               )}
             </div>

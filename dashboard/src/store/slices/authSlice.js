@@ -37,7 +37,7 @@ const authSlice = createSlice({
     logoutRequest (state) {
       state.loading = true;
     },
-    logoutSuccess (state, action) {
+    logoutSuccess (state) {
       state.loading = false;
       state.user = null;
       state.isAuthenticated = false;
@@ -48,7 +48,7 @@ const authSlice = createSlice({
     forgotPasswordRequest (state) {
       state.loading = true;
     },
-    forgotPasswordSuccess (state, action) {
+    forgotPasswordSuccess (state) {
       state.loading = false;
     },
     forgotPasswordFailed (state) {
@@ -78,7 +78,7 @@ const authSlice = createSlice({
     updatePasswordRequest (state) {
       state.loading = true;
     },
-    updatePasswordSuccess (state, action) {
+    updatePasswordSuccess (state) {
       state.loading = false;
     },
     updatePasswordFailed (state) {
@@ -86,8 +86,6 @@ const authSlice = createSlice({
     },
     resetAuthSlice(state) {
       state.loading = false;
-      state.user = state.user;
-      state.isAuthenticated = state.isAuthenticated;
     },
   },
 });
@@ -101,7 +99,7 @@ export const login = (data) => async (dispatch) => {
         toast.success(res.data.message);
       } else {
         dispatch(authSlice.actions.loginFailed());
-        toast.error(res.data.message);
+        toast.error("This account is not an administrator.");
       }
     });
   } catch (error) {
@@ -115,7 +113,7 @@ export const getUser = () => async (dispatch) => {
     await axiosInstance.get("/auth/me").then((res) => {
       dispatch(authSlice.actions.getUserSuccess(res.data.user));
     });
-  } catch (error) {
+  } catch {
     dispatch(authSlice.actions.getUserFailed());
   }
 };
@@ -138,7 +136,7 @@ export const forgotPassword = (email) => async (dispatch) => {
   dispatch(authSlice.actions.forgotPasswordRequest());
   try {
     await axiosInstance
-      .post("/auth/password/forgot?frontendUrl=http://localhost:5174", email)
+      .post("/auth/password/forgot", email)
       .then((res) => {
         dispatch(authSlice.actions.forgotPasswordSuccess());
         toast.success(res.data.message);
