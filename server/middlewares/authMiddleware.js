@@ -11,7 +11,7 @@ export const isAuthenticated = catchAsyncErrors(async (req, res, next) => {
 
   let decoded;
   try {
-    decoded = jwt.verify(token, process.env.JWT_SECRET_KEY);
+    decoded = jwt.verify(token, process.env.JWT_SECRET_KEY, { algorithms: ["HS256"] });
   } catch {
     return next(new ErrorHandler("Your session is invalid or expired. Please login again.", 401));
   }
@@ -22,6 +22,11 @@ export const isAuthenticated = catchAsyncErrors(async (req, res, next) => {
   );
   if (!result.rows[0]) {
     return next(new ErrorHandler("User account no longer exists. Please login again.", 401));
+  }
+
+  const changedAt = result.rows[0].password_changed_at;
+  if (changedAt && decoded.iat < Math.floor(changedAt.getTime() / 1000)) {
+    return next(new ErrorHandler("Your password was changed. Please login again.", 401));
   }
 
   req.user = result.rows[0];

@@ -1,5 +1,10 @@
 import jwt from "jsonwebtoken";
 
+const PRIVATE_FIELDS = ["password", "reset_password_token", "reset_password_expire", "password_changed_at"];
+
+export const publicUser = (user) =>
+  user && Object.fromEntries(Object.entries(user).filter(([key]) => !PRIVATE_FIELDS.includes(key)));
+
 export const sendToken = (user, statusCode, message, res) => {
   if (!process.env.JWT_SECRET_KEY || process.env.JWT_SECRET_KEY.length < 32) {
     throw new Error("JWT_SECRET_KEY must be configured with at least 32 characters.");
@@ -9,12 +14,7 @@ export const sendToken = (user, statusCode, message, res) => {
   const cookieDays = Number(process.env.COOKIE_EXPIRES_IN || 1);
   const secure = process.env.NODE_ENV === "production";
   const sameSite = secure ? "none" : "lax";
-  const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET_KEY, { expiresIn });
-
-  const safeUser = { ...user };
-  delete safeUser.password;
-  delete safeUser.reset_password_token;
-  delete safeUser.reset_password_expire;
+  const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET_KEY, { expiresIn, algorithm: "HS256" });
 
   res
     .status(statusCode)
@@ -27,7 +27,7 @@ export const sendToken = (user, statusCode, message, res) => {
     })
     .json({
       success: true,
-      user: safeUser,
+      user: publicUser(user),
       message,
     });
 };

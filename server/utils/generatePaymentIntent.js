@@ -1,11 +1,4 @@
-import Stripe from "stripe";
-
-const getStripe = () => {
-  if (!process.env.STRIPE_SECRET_KEY) {
-    throw new Error("STRIPE_SECRET_KEY is not configured.");
-  }
-  return new Stripe(process.env.STRIPE_SECRET_KEY);
-};
+import { getStripe } from "./stripe.js";
 
 export async function generatePaymentIntent(orderId, totalPrice) {
   try {
@@ -18,10 +11,14 @@ export async function generatePaymentIntent(orderId, totalPrice) {
       throw new Error("Payment amount must be a positive valid amount.");
     }
 
+    // No default: catalogue prices are in BDT, and guessing "usd" would charge 5,000 dollars for 5,000 taka.
+    const currency = (process.env.STRIPE_CURRENCY || "").toLowerCase();
+    if (!/^[a-z]{3}$/.test(currency)) throw new Error("STRIPE_CURRENCY must be a three-letter currency code.");
+
     const stripe = getStripe();
     const paymentIntent = await stripe.paymentIntents.create({
       amount,
-      currency: (process.env.STRIPE_CURRENCY || "usd").toLowerCase(),
+      currency,
       metadata: { orderId: String(orderId) },
     });
 

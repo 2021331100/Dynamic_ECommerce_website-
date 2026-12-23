@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { removeFromCart, updateCartQuantity } from "../store/slices/cartSlice";
 import { formatCurrency } from "../lib/currency";
+import { PLACEHOLDER_IMAGE } from "../lib/images";
 
 const Cart = () => {
   const dispatch = useDispatch();
@@ -80,7 +81,7 @@ const Cart = () => {
                       className="flex-shrink-0"
                     >
                       <img
-                        src={item.product.images[0].url}
+                        src={item.product.images?.[0]?.url || PLACEHOLDER_IMAGE}
                         alt={item.product.name}
                         className="w-24 h-24 object-cover rounded-lg hover:scale-105 transition-transform"
                       />

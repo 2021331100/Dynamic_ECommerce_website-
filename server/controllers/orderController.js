@@ -1,6 +1,8 @@
 import ErrorHandler from "../middlewares/errorMiddleware.js";
 import { catchAsyncErrors } from "../middlewares/catchAsyncError.js";
 import database from "../database/db.js";
+import { getStripe } from "../utils/stripe.js";
+import { isUuid } from "../utils/validation.js";
 import { generatePaymentIntent } from "../utils/generatePaymentIntent.js";
 
 export const placeNewOrder = catchAsyncErrors(async (req, res, next) => {
@@ -27,8 +29,7 @@ export const placeNewOrder = catchAsyncErrors(async (req, res, next) => {
     const productId = item?.product?.id;
     const quantity = Number(item?.quantity);
     if (
-      typeof productId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId) ||
+      !isUuid(productId) ||
       !Number.isSafeInteger(quantity) ||
       quantity < 1 ||
       quantity > 100
@@ -45,7 +46,7 @@ export const placeNewOrder = catchAsyncErrors(async (req, res, next) => {
   try {
     await client.query("BEGIN");
     const productResult = await client.query(
-      "SELECT id, price, stock, name, images FROM products WHERE id = ANY($1::uuid[]) FOR UPDATE",
+      "SELECT id, price, stock, name, images FROM products WHERE id = ANY($1::uuid[]) ORDER BY id FOR UPDATE",
       [productIds]
     );
     const productMap = new Map(productResult.rows.map((product) => [product.id, product]));
@@ -74,11 +75,12 @@ export const placeNewOrder = catchAsyncErrors(async (req, res, next) => {
     }, 0);
     const taxRate = 0.18;
     const shippingPrice = subtotal >= 5000 ? 0 : 200;
-    const totalPrice = Math.round(subtotal + subtotal * taxRate + shippingPrice);
+    const taxPrice = Math.round(subtotal * taxRate * 100) / 100;
+    const totalPrice = Math.round(subtotal + taxPrice + shippingPrice);
 
     const orderResult = await client.query(
       "INSERT INTO orders (buyer_id, total_price, tax_price, shipping_price) VALUES ($1, $2, $3, $4) RETURNING id",
-      [req.user.id, totalPrice, taxRate, shippingPrice]
+      [req.user.id, totalPrice, taxPrice, shippingPrice]
     );
     const orderId = orderResult.rows[0].id;
 
@@ -119,11 +121,8 @@ export const placeNewOrder = catchAsyncErrors(async (req, res, next) => {
     await client.query("ROLLBACK").catch(() => {});
     if (paymentResponse?.paymentIntentId) {
       // Best-effort cancellation if the database transaction did not commit.
-      // The Stripe secret is read from the environment by the payment utility.
       try {
-        const { default: Stripe } = await import("stripe");
-        const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-        await stripe.paymentIntents.cancel(paymentResponse.paymentIntentId);
+        await getStripe().paymentIntents.cancel(paymentResponse.paymentIntentId);
       } catch (cancelError) {
         console.error("Could not cancel orphaned payment intent:", cancelError.message);
       }
@@ -210,10 +209,10 @@ json_build_object(
  LEFT JOIN shipping_info s ON o.id = s.order_id
  WHERE o.buyer_id = $1 AND o.paid_at IS NOT NULL
  GROUP BY o.id, s.id
+ ORDER BY o.created_at DESC
  `,
  [req.user.id]
 );
-// WHERE o.buyer_id = $1
 
 res.status(200).json({
   success: true,
@@ -248,6 +247,7 @@ LEFT JOIN order_items oi ON o.id = oi.order_id
 LEFT JOIN shipping_info s ON o.id = s.order_id
 WHERE o.paid_at IS NOT NULL
 GROUP BY o.id, s.id
+ORDER BY o.created_at DESC
         `);
 
   res.status(200).json({
@@ -291,6 +291,13 @@ export const updateOrderStatus = catchAsyncErrors(async (req, res, next) => {
 
 export const deleteOrder = catchAsyncErrors(async (req, res, next) => {
   const { orderId } = req.params;
+  const pending = await database.query(
+    "SELECT 1 FROM payments WHERE order_id = $1 AND payment_status = 'Pending'",
+    [orderId]
+  );
+  if (pending.rows.length) {
+    return next(new ErrorHandler("This order can still be paid. It can be deleted after it expires.", 409));
+  }
   const results = await database.query(
     `
         DELETE FROM orders WHERE id = $1 RETURNING *

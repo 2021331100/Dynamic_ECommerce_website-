@@ -2,13 +2,19 @@ name: CI
 
 on:
   push:
-    branches: [main, production-readiness/hardening]
+    branches: [main]
   pull_request:
     branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   storefront:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,12 +23,15 @@ jobs:
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci
-        working-directory: client
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
       - run: npm run build
-        working-directory: client
 
   dashboard:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,12 +40,28 @@ jobs:
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
       - run: npm ci
-        working-directory: dashboard
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run lint
       - run: npm run build
-        working-directory: dashboard
 
-  backend-syntax:
+  server:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: store_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,8 +70,7 @@ jobs:
           cache: npm
           cache-dependency-path: server/package-lock.json
       - run: npm ci
-        working-directory: server
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm test
-        working-directory: server
-      - name: Check JavaScript syntax
-        run: find server -name '*.js' -not -path '*/node_modules/*' -print0 | xargs -0 -n1 node --check
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/store_test

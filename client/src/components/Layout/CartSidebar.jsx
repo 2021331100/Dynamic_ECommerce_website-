@@ -2,7 +2,8 @@ import { X, Plus, Minus, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import {removeFromCart, updateCartQuantity} from "../../store/slices/cartSlice";
-import {toggleCart, toggleSidebar} from "../../store/slices/popupSlice";
+import {toggleCart} from "../../store/slices/popupSlice";
+import { PLACEHOLDER_IMAGE } from "../../lib/images";
 import { formatCurrency } from "../../lib/currency";
 const CartSidebar = () => {
   const dispatch = useDispatch();
@@ -68,7 +69,7 @@ if (!isCartOpen) return null;
                   <div key={item.product.id} className="glass-card p-4">
                     <div className="flex items-start space-x-4">
                       <img
-                        src={item.product.images[0].url}
+                        src={item.product.images?.[0]?.url || PLACEHOLDER_IMAGE}
                         alt={item.product.name}
                         className="w-16 h-16 object-cover rounded-lg"
                       />

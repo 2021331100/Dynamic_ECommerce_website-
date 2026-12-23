@@ -1,3 +1,4 @@
+import { unlink } from "node:fs/promises";
 import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
@@ -7,6 +8,8 @@ import productRoutes from "./router/productRoutes.js";
 import orderRoutes from "./router/orderRoutes.js";
 import adminRoutes from "./router/adminRoutes.js";
 import { paymentWebhook } from "./controllers/paymentController.js";
+import database from "./database/db.js";
+import { apiLimiter } from "./middlewares/rateLimiters.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 
 const app = express();
@@ -61,9 +64,34 @@ app.use(fileUpload({
   preserveExtension: true,
 }));
 
+// Express 5 leaves req.body undefined when nothing is sent; handlers expect an object.
+// Temporary upload files are removed as soon as the response ends.
+app.use((req, res, next) => {
+  if (req.body === null || typeof req.body !== "object" || Array.isArray(req.body)) req.body = {};
+  if (req.files) {
+    res.on("close", () => {
+      for (const file of Object.values(req.files).flat()) {
+        if (file.tempFilePath) unlink(file.tempFilePath).catch(() => {});
+      }
+    });
+  }
+  next();
+});
+
 app.get("/health", (req, res) => {
   res.status(200).json({ success: true, status: "ok" });
 });
+
+app.get("/ready", async (req, res) => {
+  try {
+    await database.query("SELECT 1");
+    res.status(200).json({ success: true, status: "ready" });
+  } catch {
+    res.status(503).json({ success: false, status: "database unavailable" });
+  }
+});
+
+app.use("/api/v1", apiLimiter);
 
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/product", productRoutes);

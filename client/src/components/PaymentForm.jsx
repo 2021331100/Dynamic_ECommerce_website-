@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { CreditCard, Lock } from "lucide-react";
 import { toast } from "react-toastify";
-import { toggleOrderStep } from "../store/slices/orderSlice";
+import { resetOrder } from "../store/slices/orderSlice";
 import { clearCart } from "../store/slices/cartSlice";
 const PaymentForm = () => {
   const clientSecret = useSelector((state) => state.order.paymentIntent);
@@ -24,26 +24,29 @@ const PaymentForm = () => {
     }
 
     setIsProcessing(true);
+    setErrorMessage("");
 
-    const cardElement = elements.getElement(CardElement);
-    const { error, paymentIntent } = await stripe.confirmCardPayment(
-      clientSecret,
-      {
-        payment_method: {
-          card: cardElement,
-        },
+    try {
+      const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
+        payment_method: { card: elements.getElement(CardElement) },
+      });
+
+      if (error) {
+        // The cart and the order stay as they are, so the customer can try another card.
+        setErrorMessage(error.message || "The payment was declined. Please try another card.");
+      } else if (paymentIntent?.status === "succeeded" || paymentIntent?.status === "processing") {
+        toast.success("Payment received. Your order will appear here in a moment.");
+        navigateTo("/orders");
+        dispatch(clearCart());
+        dispatch(resetOrder());
+      } else {
+        setErrorMessage("The payment was not completed. Please try again.");
       }
-    );
-    if (error) {
-      setErrorMessage(error);
-    } else if (paymentIntent && paymentIntent.status === "succeeded") {
-      toast.success("Payment Successful.");
-      navigateTo("/");
+    } catch {
+      setErrorMessage("Cannot reach the payment service. Please try again.");
+    } finally {
+      setIsProcessing(false);
     }
-
-    setIsProcessing(false);
-    dispatch(toggleOrderStep());
-    dispatch(clearCart());
   };
   return (<>
     <form onSubmit={handleSubmit} className="glass-panel">

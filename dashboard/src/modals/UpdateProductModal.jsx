@@ -34,7 +34,7 @@ const UpdateProductModal = ({ selectedProduct }) => {
         description: selectedProduct.description || "",
         price: selectedProduct.price || "",
         category: selectedProduct.category || "",
-        stock: selectedProduct.stock || "",
+        stock: selectedProduct.stock ?? "",
       });
     }
   }, [selectedProduct]);

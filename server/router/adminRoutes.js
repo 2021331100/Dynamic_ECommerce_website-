@@ -4,8 +4,10 @@ import {
   authorizedRoles,
   isAuthenticated,
 } from "../middlewares/authMiddleware.js";
+import { requireUuid } from "../middlewares/requireUuid.js";
 
 const router = express.Router();
+router.param("id", requireUuid);
 
 router.get(
   "/getallusers",

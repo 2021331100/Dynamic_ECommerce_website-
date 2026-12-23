@@ -11,6 +11,8 @@ export const errorMiddleware = (err, req, res, next) => {
     "23503": [400, "The request references a record that does not exist."],
     "23514": [400, "The supplied data does not meet the required constraints."],
     "23502": [400, "A required field is missing."],
+    "22001": [400, "A supplied value is too long."],
+    "22003": [400, "A supplied number is out of range."],
     "22P02": [400, "A supplied value has an invalid format."],
   };
   const mapped = databaseErrors[err.code];
