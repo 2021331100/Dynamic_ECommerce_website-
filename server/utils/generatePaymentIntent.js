@@ -1,11 +1,10 @@
 import database from "../database/db.js";
 import Stripe from "stripe";
 
-// const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
-const stripe = Stripe("sk_test_51SR1RaAacnMvrQfTvhERbaytFJ5BrwmNBxdF7YkDkvVsgo2z9oN9oCqmHrhNvnO1LpjHE4BoAKwS0dZuOnWik8rK006RLqsgEv");
-
 export async function generatePaymentIntent(orderId, totalPrice) {
   try {
+    // Read the key here, after the environment has been loaded.
+    const stripe = Stripe(process.env.STRIPE_SECRET_KEY);
     const paymentIntent = await stripe.paymentIntents.create({
       amount: totalPrice * 100,
       currency: "usd",
