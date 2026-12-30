@@ -36,7 +36,7 @@ const Products = () => {
 
   useEffect(() => {
     if (totalProducts !== undefined) {
-      const newMax = Math.ceil(totalProducts / 10);
+      const newMax = Math.ceil(totalProducts / 12);
       setMaxPage(newMax || 1);
     }
   }, [totalProducts]);
@@ -93,7 +93,7 @@ const Products = () => {
                         >
                           <td className="py-3 px-4">
                             <img
-                              src={product?.images[0]?.url}
+                              src={product?.images?.[0]?.url}
                               alt={product.name}
                               className="w-10 h-10 rounded-md object-cover"
                             />

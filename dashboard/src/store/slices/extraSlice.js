@@ -14,7 +14,7 @@ const extraSlice = createSlice({
     toggleComponent: (state, action) => {
       state.openedComponent = action.payload;
     },
-    toggleNavBar: (state) => {
+    toggleNavbar: (state) => {
       state.isNavbarOpened = !state.isNavbarOpened;
     },
     toggleCreateProductModal: (state) => {
@@ -23,7 +23,7 @@ const extraSlice = createSlice({
     toggleViewProductModal: (state) => {
       state.isViewProductModalOpened = !state.isViewProductModalOpened;
     },
-    toggleUpdateProductModal: (state, action) => {
+    toggleUpdateProductModal: (state) => {
       state.isUpdateProductModalOpened = !state.isUpdateProductModalOpened;
     },
   },

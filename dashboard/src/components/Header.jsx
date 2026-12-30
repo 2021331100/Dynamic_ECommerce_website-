@@ -2,6 +2,7 @@ import React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import avatar from "../assets/avatar.jpg";
 import { Menu } from "lucide-react";
+import { toggleNavbar } from "../store/slices/extraSlice";
 
 const Header = () => {
   const { user } = useSelector((state) => state.auth);
@@ -23,7 +24,7 @@ const Header = () => {
           />
           <img
             src={user?.avatar?.url || avatar}
-            alt={user?.name || avatar}
+            alt={user?.name || "Admin"}
             className="w-14 h-14 rounded-full object-cover"
           />
         </div>

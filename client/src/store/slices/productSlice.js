@@ -2,7 +2,6 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { axiosInstance } from "../../lib/axios";
 import { toast } from "react-toastify";
 import {toggleAIModal} from "./popupSlice";
-import { useSelector } from "react-redux";
 
 
 export const fetchAllProducts = createAsyncThunk(
@@ -105,7 +104,6 @@ export const fetchProductWithAI = createAsyncThunk(
     }
   }
 );
-// const {authUser}=useSelector((state)=>state.auth);
 const productSlice = createSlice({
   name: "product",
   initialState: {
@@ -137,6 +135,8 @@ const productSlice = createSlice({
       })
       .addCase(fetchProductDetails.pending, (state) => {
         state.loading = true;
+        state.productDetails = {};
+        state.productReviews = [];
       })
       .addCase(fetchProductDetails.fulfilled, (state, action) => {
         state.loading = false;
@@ -145,6 +145,7 @@ const productSlice = createSlice({
       })
       .addCase(fetchProductDetails.rejected, (state) => {
         state.loading = false;
+        state.productDetails = null;
       })
       
       .addCase(postReview.pending, (state) => {

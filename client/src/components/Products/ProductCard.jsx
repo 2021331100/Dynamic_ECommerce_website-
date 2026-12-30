@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { addToCart } from "../../store/slices/cartSlice";
 import { formatCurrency } from "../../lib/currency";
+import { PLACEHOLDER_IMAGE } from "../../lib/images";
 const ProductCard = ({ product }) => {
     const dispatch = useDispatch();
     const handleAddToCart = (product, e) => {
@@ -15,7 +16,7 @@ const ProductCard = ({ product }) => {
           <Link key={product.id} to={`/product/${product.id}`} className="glass-card hover:glow-on-hover animate-smooth group">
             {/* PRODUCT IMAGE */}
             <div className="relative overflow-hidden rounded-lg mb-4">
-              <img src={product.images[0].url} alt={product.name} className="w-full h-48 object-contain group-hover:scale-110 transition-transform duration-300" />
+              <img src={product.images?.[0]?.url || PLACEHOLDER_IMAGE} alt={product.name} className="w-full h-48 object-contain group-hover:scale-110 transition-transform duration-300" />
               
               {/* BADGES */}
               <div className="absolute top-3 left-3 flex flex-col space-y-2">

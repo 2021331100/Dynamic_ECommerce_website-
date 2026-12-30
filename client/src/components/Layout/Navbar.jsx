@@ -1,7 +1,6 @@
 import { Menu, User, ShoppingCart, Sun, Moon, Search } from "lucide-react";
 import { useTheme } from "../../contexts/ThemeContext";
 import { useDispatch, useSelector } from "react-redux";
-import { use } from "react";
 import {toggleAuthPopup, toggleCart, toggleSearchBar, toggleSidebar} from "../../store/slices/popupSlice"
 const Navbar = () => {
   const{theme, toggleTheme}=useTheme();

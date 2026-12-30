@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   Bell,
   LayoutDashboard,
@@ -11,9 +11,9 @@ import {
   MoveLeft,
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import { logout } from "../store/slices/authSlice";
-import { toggleComponent } from "../store/slices/extraSlice";
+import { toggleComponent, toggleNavbar } from "../store/slices/extraSlice";
 
 const SideBar = () => {
   const [activeLink,setActiveLink]=useState(0);

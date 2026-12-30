@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import { useState } from "react";
 import { Mail, Phone, MapPin, Send } from "lucide-react";
 
@@ -11,8 +12,14 @@ const Contact = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    alert("Message sent successfully!");
-    setFormData({ name: "", email: "", subject: "", message: "" });
+    const supportEmail = import.meta.env.VITE_SUPPORT_EMAIL;
+    if (!supportEmail) {
+      toast.error("The contact form is not available right now.");
+      return;
+    }
+    // Opens the customer's own mail app with the message filled in.
+    const body = `${formData.message}\n\n${formData.name}\n${formData.email}`;
+    window.location.href = `mailto:${supportEmail}?subject=${encodeURIComponent(formData.subject)}&body=${encodeURIComponent(body)}`;
   };
 
   return (

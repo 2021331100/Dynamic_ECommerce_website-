@@ -1,4 +1,4 @@
-import { createSlice, createAsyncThunk, Tuple } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { axiosInstance } from "../../lib/axios";
 import { toast } from "react-toastify";
 import { toggleAuthPopup } from "./popupSlice";
@@ -48,7 +48,7 @@ export const logout = createAsyncThunk(
   "auth/logout",
   async (_, thunkAPI) => {
     try {
-      const res= await axiosInstance.get("/auth/logout");
+      await axiosInstance.get("/auth/logout");
       thunkAPI.dispatch(toggleAuthPopup());
       return null;
     } catch (error) {
@@ -62,7 +62,7 @@ export const forgotPassword = createAsyncThunk(
   "auth/forgot/password",
   async (email, thunkAPI) => {
     try {
-      const res= await axiosInstance.post("/auth/password/forgot?frontendUrl=http://localhost:5173",email);
+      const res= await axiosInstance.post("/auth/password/forgot",email);
       toast.success(res.data.message);
       return null;
     } catch (error) {
@@ -153,7 +153,7 @@ const authSlice = createSlice({
         state.isLoggingIn = false;
       })
 
-      .addCase(getUser.pending, (state, action) => {
+      .addCase(getUser.pending, (state) => {
         state.isCheckingAuth = true;
         state.authUser = null;
       })
@@ -163,25 +163,22 @@ const authSlice = createSlice({
         state.authUser = action.payload;
       })
 
-      .addCase(getUser.rejected, (state, action) => {
+      .addCase(getUser.rejected, (state) => {
         state.isCheckingAuth = false;
         state.authUser = null;
       })
 
 
 
-      .addCase(logout.fulfilled, (state, action) => {
+      .addCase(logout.fulfilled, (state) => {
         state.authUser = null;
       })
 
-      .addCase(logout.rejected, (state, action) => {
-        state.authUser = state.authUser;
-      })
 
       .addCase(forgotPassword.pending, (state) => {
         state.isRequestingForToken = true;
       })
-      .addCase(forgotPassword.fulfilled, (state, action) => {
+      .addCase(forgotPassword.fulfilled, (state) => {
         state.isRequestingForToken = false;
       })
       .addCase(forgotPassword.rejected, (state) => {
@@ -203,7 +200,7 @@ const authSlice = createSlice({
       .addCase(updatePassword.pending, (state) => {
         state.isUpdatingPassword = true;
       })
-      .addCase(updatePassword.fulfilled, (state, action) => {
+      .addCase(updatePassword.fulfilled, (state) => {
         state.isUpdatingPassword = false;
       })
       .addCase(updatePassword.rejected, (state) => {

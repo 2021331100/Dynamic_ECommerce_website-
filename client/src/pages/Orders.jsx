@@ -2,8 +2,9 @@
 import React, { useEffect, useState } from "react";
 import { Filter, Package, Truck, CheckCircle, XCircle } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
-import { useNavigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { fetchMyOrders } from "../store/slices/orderSlice";
+import { PLACEHOLDER_IMAGE } from "../lib/images";
 import { formatCurrency } from "../lib/currency";
 
 const Orders = () => {
@@ -23,16 +24,12 @@ const Orders = () => {
     switch (status) {
       case "Processing":
         return <Package className="w-5 h-5 text-yellow-500" />;
-        break;
       case "Shipped":
         return <Truck className="w-5 h-5 text-blue-500" />;
-        break;
       case "Delivered":
         return <CheckCircle className="w-5 h-5 text-green-500" />;
-        break;
       case "Cancelled":
         return <XCircle className="w-5 h-5 text-red-500" />;
-        break;
       default:
         return <Package className="w-5 h-5 text-yellow-500" />;
     }
@@ -42,16 +39,12 @@ const Orders = () => {
     switch (status) {
       case "Processing":
         return "bg-yellow-500/20 text-yellow-400";
-        break;
       case "Shipped":
         return "bg-blue-500/20 text-blue-400";
-        break;
       case "Delivered":
         return "bg-green-500/20 text-green-400";
-        break;
       case "Cancelled":
         return "bg-red-500/20 text-red-400";
-        break;
       default:
         return "bg-gray-500/20 text-gray-400";
     }
@@ -64,8 +57,7 @@ const Orders = () => {
     "Cancelled",
   ];
   const { authUser } = useSelector((state) => state.auth);
-  const navigateTo = useNavigate();
-  if (!authUser) return navigateTo("/products");
+  if (!authUser) return <Navigate to="/products" replace />;
   return (
     <>
       <div className="min-h-screen pt-20">
@@ -158,11 +150,11 @@ const Orders = () => {
                       {order?.order_items?.map((item) => {
                         return(
                           <div
-                          key={item.product_id}
+                          key={item.order_item_id}
                           className="flex items-center space-x-4 p-4 bg-secondary/50 rounded-lg"
                         >
                           <img
-                            src={item.image}
+                            src={item.image || PLACEHOLDER_IMAGE}
                             alt={item.title}
                             className="w-16 h-16 object-cover rounded-lg"
                           />
@@ -173,6 +165,14 @@ const Orders = () => {
                             <p className="text-sm text-muted-foreground">
                               Quantity: {item.quantity}
                             </p>
+                            {order.order_status === "Delivered" && item.product_id && (
+                              <Link
+                                to={`/product/${item.product_id}`}
+                                className="text-sm text-primary hover:underline"
+                              >
+                                Write a review
+                              </Link>
+                            )}
                           </div>
                           <div className="text-right">
                             <p className="font-semibold text-foreground">
@@ -182,31 +182,6 @@ const Orders = () => {
                         </div>
                         );
                       })}
-                    </div>
-                    {/*Order Action */}
-                    <div className="flex flex-wrap gap-3 mt-6 pt-6 border-t border-[hsla(var(--glass-border))]">
-                      <button className="px-4 py-2 glass-card hover:glow-on-hover animate-smooth text-sm">
-                        View Details
-                      </button>
-                      <button className="px-4 py-2 glass-card hover:glow-on-hover animate-smooth text-sm">
-                        Track Order
-                      </button>
-                      {order.status === "Delivered" && (
-                        <>
-                          <button className="px-4 py-2 glass-card hover:glow-on-hover animate-smooth text-sm">
-                            Write Review
-                          </button>
-                          <button className="px-4 py-2 glass-card hover:glow-on-hover animate-smooth text-sm">
-                            Reorder
-                          </button>
-                        </>
-                      )}
-
-                      {/* {order.status === "Processing" && (
-                        <button className="px-4 py-2 glass-card hover:glow-on-hover animate-smooth text-sm text-destructive">
-                          Cancel Order
-                        </button>
-                      )} */}
                     </div>
                   </div>
                 );

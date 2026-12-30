@@ -87,7 +87,7 @@ export const fetchAllProducts = (page) => async (dispatch) => {
     .then((res) => {
       dispatch(productSlice.actions.getAllProductsSuccess(res.data));
     })
-    .catch((error) => {
+    .catch(() => {
       dispatch(productSlice.actions.getAllProductsFailed());
     });
 };
@@ -117,7 +117,7 @@ export const deleteProduct = (id, page) => async (dispatch, getState) => {
 
     const state = getState();
     const updatedTotal = state.product.totalProducts;
-    const updatedMaxPage = Math.ceil(updatedTotal / 10) || 1;
+    const updatedMaxPage = Math.ceil(updatedTotal / 12) || 1;
 
     const validPage = Math.min(page, updatedMaxPage);
     dispatch(fetchAllProducts(validPage));

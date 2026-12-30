@@ -2,17 +2,15 @@ import { catchAsyncErrors } from "../middlewares/catchAsyncError.js";
 import ErrorHandler from "../middlewares/errorMiddleware.js";
 import { v2 as cloudinary } from "cloudinary";
 import database from "../database/db.js";
+import { parsePage, parseProduct } from "../utils/validation.js";
 import { getAIRecommendation } from "../utils/getAIRecommendation.js";
 
 export const createProduct = catchAsyncErrors(async (req, res, next) => {
-  const { name, description, price, category, stock } = req.body;
+  const { value, error } = parseProduct(req.body);
+  if (error) return next(new ErrorHandler(error, 400));
+  const { name, description, price, category, stock } = value;
   const created_by = req.user.id;
 
-  if (!name || !description || !price || !category || !stock) {
-    return next(
-      new ErrorHandler("Please provide complete product details.", 400)
-    );
-  }
   
 let uploadedImages = [];
 
@@ -21,11 +19,16 @@ if (req.files && (req.files.images || req.files.image)) {
   const imagesArray = req.files.images || req.files.image; // pick whichever exists
   const images = Array.isArray(imagesArray) ? imagesArray : [imagesArray];
 
+  if (images.some((image) => !image.mimetype?.startsWith("image/"))) {
+    return next(new ErrorHandler("Only image files can be uploaded.", 400));
+  }
+
   for (const image of images) {
     const result = await cloudinary.uploader.upload(image.tempFilePath, {
       folder: "Ecommerce_Product_Images",
       width: 1000,
       crop: "scale",
+      resource_type: "image",
     });
 
     uploadedImages.push({
@@ -58,8 +61,13 @@ if (req.files && (req.files.images || req.files.image)) {
 });
 
 export const fetchAllProducts = catchAsyncErrors(async (req, res, next) => {
-  const { availability, price, category, ratings, search } = req.query;
-  const page = parseInt(req.query.page) || 1;
+  // A repeated parameter arrives as an array; only plain strings are used.
+  const text = (value) => (typeof value === "string" ? value.trim().slice(0, 100) : "");
+  const [availability, price, category, search] = ["availability", "price", "category", "search"].map(
+    (key) => text(req.query[key])
+  );
+  const ratings = text(req.query.ratings);
+  const page = parsePage(req.query.page);
   const limit = 12;
   const offset = (page - 1) * limit;
 
@@ -81,7 +89,7 @@ export const fetchAllProducts = catchAsyncErrors(async (req, res, next) => {
   // Filter products by price
   if (price) {
     const [minPrice, maxPrice] = price.split("-");
-    if (minPrice && maxPrice) {
+    if (minPrice && maxPrice && [minPrice, maxPrice].every((value) => Number.isFinite(Number(value)))) {
       conditions.push(`price BETWEEN $${index} AND $${index + 1}`);
       values.push(minPrice, maxPrice);
       index += 2;
@@ -96,7 +104,7 @@ export const fetchAllProducts = catchAsyncErrors(async (req, res, next) => {
   }
 
   // Filter products by rating
-  if (ratings) {
+  if (ratings && Number.isFinite(Number(ratings))) {
     conditions.push(`ratings >= $${index}`);
     values.push(ratings);
     index++;
@@ -183,13 +191,10 @@ export const fetchAllProducts = catchAsyncErrors(async (req, res, next) => {
 
 export const updateProduct = catchAsyncErrors(async (req, res, next) => {
   const { productId } = req.params;
-  const { name, description, price, category, stock } = req.body;
+  const { value, error } = parseProduct(req.body);
+  if (error) return next(new ErrorHandler(error, 400));
+  const { name, description, price, category, stock } = value;
 
-  if (!name || !description || !price || !category || !stock) {
-    return next(
-      new ErrorHandler("Please provide complete product details.", 400)
-    );
-  }
   const product = await database.query("SELECT * FROM products WHERE id = $1", [
     productId,
   ]);
@@ -231,7 +236,10 @@ export const deleteProduct = catchAsyncErrors(async (req, res, next) => {
   // Delete images from Cloudinary
   if (images && images.length > 0) {
     for (const image of images) {
-      await cloudinary.uploader.destroy(image.public_id);
+      // The product is already gone; a leftover image is not worth failing the request.
+      await cloudinary.uploader.destroy(image.public_id).catch((error) =>
+        console.error("Could not delete product image:", error.message)
+      );
     }
   }
 
@@ -267,6 +275,8 @@ export const fetchSingleProduct = catchAsyncErrors(async (req, res, next) => {
     [productId]
   );
 
+  if (!result.rows[0]) return next(new ErrorHandler("Product not found.", 404));
+
   res.status(200).json({
     success: true,
     message: "Product fetched successfully.",
@@ -276,9 +286,10 @@ export const fetchSingleProduct = catchAsyncErrors(async (req, res, next) => {
 
 export const postProductReview = catchAsyncErrors(async (req, res, next) => {
   const { productId } = req.params;
-  const { rating, comment } = req.body;
-  if (!rating || !comment) {
-    return next(new ErrorHandler("Please provide rating and comment.", 400));
+  const rating = Number(req.body.rating);
+  const comment = typeof req.body.comment === "string" ? req.body.comment.trim() : "";
+  if (!(rating >= 1 && rating <= 5) || !comment || comment.length > 2000) {
+    return next(new ErrorHandler("Provide a rating from 1 to 5 and a comment of up to 2000 characters.", 400));
   }
   const purchasheCheckQuery = `
     SELECT oi.product_id
@@ -310,33 +321,19 @@ export const postProductReview = catchAsyncErrors(async (req, res, next) => {
     return next(new ErrorHandler("Product not found.", 404));
   }
 
-  const isAlreadyReviewed = await database.query(
-    `
-    SELECT * FROM reviews WHERE product_id = $1 AND user_id = $2
-    `,
-    [productId, req.user.id]
+  const review = await database.query(
+    `INSERT INTO reviews (product_id, user_id, rating, comment) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (product_id, user_id) DO UPDATE SET rating = EXCLUDED.rating, comment = EXCLUDED.comment
+     RETURNING *, id AS review_id`,
+    [productId, req.user.id, rating, comment]
   );
-
-  let review;
-
-  if (isAlreadyReviewed.rows.length > 0) {
-    review = await database.query(
-      "UPDATE reviews SET rating = $1, comment = $2 WHERE product_id = $3 AND user_id = $4 RETURNING *",
-      [rating, comment, productId, req.user.id]
-    );
-  } else {
-    review = await database.query(
-      "INSERT INTO reviews (product_id, user_id, rating, comment) VALUES ($1, $2, $3, $4) RETURNING *",
-      [productId, req.user.id, rating, comment]
-    );
-  }
 
   const allReviews = await database.query(
     `SELECT AVG(rating) AS avg_rating FROM reviews WHERE product_id = $1`,
     [productId]
   );
 
-  const newAvgRating = allReviews.rows[0].avg_rating;
+  const newAvgRating = allReviews.rows[0].avg_rating ?? 0;
 
   const updatedProduct = await database.query(
     `
@@ -369,7 +366,7 @@ export const deleteReview = catchAsyncErrors(async (req, res, next) => {
     [productId]
   );
 
-  const newAvgRating = allReviews.rows[0].avg_rating;
+  const newAvgRating = allReviews.rows[0].avg_rating ?? 0;
 
   const updatedProduct = await database.query(
     `
@@ -388,8 +385,8 @@ export const deleteReview = catchAsyncErrors(async (req, res, next) => {
 
 export const fetchAIFilteredProducts = catchAsyncErrors(
   async (req, res, next) => {
-    const { userPrompt } = req.body;
-    if (!userPrompt) {
+    const userPrompt = typeof req.body.userPrompt === "string" ? req.body.userPrompt.trim() : "";
+    if (!userPrompt || userPrompt.length > 500) {
       return next(new ErrorHandler("Provide a valid prompt.", 400));
     }
 
@@ -477,7 +474,7 @@ export const fetchAIFilteredProducts = catchAsyncErrors(
         .toLowerCase()
         .replace(/[^\w\s]/g, "")
         .split(/\s+/)
-        .filter((word) => !stopWords.has(word))
+        .filter((word) => word && !stopWords.has(word))
         .map((word) => `%${word}%`);
     };
 
@@ -489,7 +486,7 @@ export const fetchAIFilteredProducts = catchAsyncErrors(
         WHERE name ILIKE ANY($1)
         OR description ILIKE ANY($1)
         OR category ILIKE ANY($1)
-        LIMIT 200;     
+        LIMIT 50;     
         `,
       [keywords]
     );

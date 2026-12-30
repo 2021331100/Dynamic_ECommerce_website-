@@ -12,7 +12,7 @@ const HeroSlider = () => {
       subtitle: "Discover the latest tech innovations",
       description:
         "Up to 50% off on premium headphones, smartwatches, and more",
-      image: "./Electronics.jpg",
+      image: "/Electronics.jpg",
       cta: "Shop Electronics",
       url: "/products?category=Electronics",
     },
@@ -21,7 +21,7 @@ const HeroSlider = () => {
       title: "Fashion Forward",
       subtitle: "Style meets comfort",
       description: "New arrivals in designer clothing and accessories",
-      image: "./fashions.jpg",
+      image: "/fashions.jpg",
       cta: "Explore Fashion",
       url: "/products?category=Fashion",
     },
@@ -30,16 +30,16 @@ const HeroSlider = () => {
       title: "Home & Garden",
       subtitle: "Transform your space",
       description: "Beautiful furniture and decor for every home",
-      image: "./home.jpg",
+      image: "/home.jpg",
       cta: "Shop Home",
-      url: `/products?category=Home & Garden`,
+      url: `/products?category=Home%20%26%20Garden`,
     },
     {
       id: 4,
       title: "Sports & Fitness",
       subtitle: "Gear up for every workout",
       description: "Performance apparel, smart trackers, and gym essentials",
-      image: "./sports.jpg",
+      image: "/sports.jpg",
       cta: "Shop Sports",
       url: "/products?category=Sports",
     },
@@ -48,7 +48,7 @@ const HeroSlider = () => {
       title: "Book Haven",
       subtitle: "Stories for every shelf",
       description: "Bestsellers, classics, and inspiring non-fiction picks",
-      image: "./book.jpg",
+      image: "/book.jpg",
       cta: "Browse Books",
       url: "/products?category=Books",
     },
@@ -57,7 +57,7 @@ const HeroSlider = () => {
       title: "Beauty & Glow",
       subtitle: "Self-care starts here",
       description: "Skincare, makeup, and grooming sets curated for you",
-      image: "./beauty.jpg",
+      image: "/beauty.jpg",
       cta: "Shop Beauty",
       url: "/products?category=Beauty",
     },
@@ -66,7 +66,7 @@ const HeroSlider = () => {
       title: "Auto Essentials",
       subtitle: "Drive with confidence",
       description: "Detailing kits, smart accessories, and travel gear",
-      image: "./automotive.jpg",
+      image: "/automotive.jpg",
       cta: "Shop Automotive",
       url: "/products?category=Automotive",
     },
@@ -75,9 +75,9 @@ const HeroSlider = () => {
       title: "Kids & Baby",
       subtitle: "Joyful finds for little ones",
       description: "Toys, apparel, and nursery must-haves parents love",
-      image: "./kids.jpg",
+      image: "/kids.jpg",
       cta: "Shop Kids",
-      url: "/products?category=Kids & Baby",
+      url: "/products?category=Kids%20%26%20Baby",
     },
   ];
 
@@ -86,7 +86,7 @@ const HeroSlider = () => {
       setCurrentSlide((prev) => (prev + 1) % slides.length);
     }, 1900);
     return () => clearInterval(timer);
-  }, []);
+  }, [slides.length]);
 
   const nextSlide = () => {
     setCurrentSlide((prev) => (prev + 1) % slides.length);

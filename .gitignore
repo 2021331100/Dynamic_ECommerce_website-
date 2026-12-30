@@ -28,6 +28,7 @@ client/.env
 client/.env.*
 dashboard/.env
 dashboard/.env.*
+!.env.example
 
 # Local tooling and OS
 .vscode/*

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import avatar from "../assets/avatar.jpg";
+import defaultAvatar from "../assets/avatar.jpg";
 import Header from "./Header";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -38,7 +38,7 @@ const Profile = () => {
     const formData = new FormData();
     formData.append("name", editData.name);
     formData.append("email", editData.email);
-    formData.append("avatar", avatar);
+    if (avatar) formData.append("avatar", avatar);
     setUpdatingSection("Profile");
     dispatch(updateAdminProfile(formData));
   };
@@ -64,8 +64,8 @@ const Profile = () => {
           {/* PROFILE CARD */}
           <div className="bg-white shadow-md rounded-2xl p-6 flex flex-col md:flex-row items-center gap-6 mb-10">
             <img
-              src={(user && user?.avatar?.url) || avatar}
-              alt={user?.name || avatar}
+              src={(user && user?.avatar?.url) || defaultAvatar}
+              alt={user?.name || "Admin"}
               className="w-32 h-32 rounded-full object-cover border"
               loading="lazy"
             />

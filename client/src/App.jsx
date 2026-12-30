@@ -33,7 +33,7 @@ const App = () => {
 
   useEffect(() => {
     dispatch(getUser());
-  }, [getUser]);
+  }, [dispatch]);
 
     useEffect(() => {
     dispatch(fetchAllProducts({
@@ -45,7 +45,7 @@ const App = () => {
       page:1,
     })
   );
-  }, []);
+  }, [dispatch]);
   const {products}=useSelector((state)=>state.product)
 
   if ((isCheckingAuth && !authUser)||!products) {

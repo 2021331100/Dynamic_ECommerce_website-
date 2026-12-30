@@ -11,8 +11,10 @@ import {
   isAuthenticated,
   authorizedRoles,
 } from "../middlewares/authMiddleware.js";
+import { requireUuid } from "../middlewares/requireUuid.js";
 
 const router = express.Router();
+router.param("orderId", requireUuid);
 router.post("/new", isAuthenticated, placeNewOrder);
 router.get("/:orderId", isAuthenticated, fetchSingleOrder);
 router.get("/orders/me", isAuthenticated, fetchMyOrders);

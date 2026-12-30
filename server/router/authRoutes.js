@@ -10,16 +10,17 @@ import {
   updateProfile,
 } from "../controllers/authController.js";
 import { isAuthenticated } from "../middlewares/authMiddleware.js";
+import { authLimiter } from "../middlewares/rateLimiters.js";
 
 const router = express.Router();
 
-router.post("/register", register);
-router.post("/login", login);
+router.post("/register", authLimiter, register);
+router.post("/login", authLimiter, login);
 router.get("/me", isAuthenticated, getUser);
-router.get("/logout", isAuthenticated, logout);
-router.post("/password/forgot", forgotPassword);
-router.put("/password/reset/:token", resetPassword);
-router.put("/password/update", isAuthenticated, updatePassword);
+router.get("/logout", logout);
+router.post("/password/forgot", authLimiter, forgotPassword);
+router.put("/password/reset/:token", authLimiter, resetPassword);
+router.put("/password/update", authLimiter, isAuthenticated, updatePassword);
 router.put("/profile/update", isAuthenticated, updateProfile);
 
 export default router;
